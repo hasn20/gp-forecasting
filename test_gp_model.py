@@ -16,6 +16,7 @@ from data_utils import (
     bootstrap_rmse_ci,
     coverage_probability,
     make_co2_like,
+    mean_calibration_error,
 )
 
 
@@ -219,3 +220,38 @@ class TestDataUtils:
         assert t.shape == (100,)
         assert y.shape == (100,)
         assert np.all(np.diff(t) > 0), "Time array should be strictly increasing"
+
+    def test_mean_calibration_error_perfect(self):
+        """Test that perfect predictions have low calibration error."""
+        np.random.seed(42)
+        n_samples = 1000
+        
+        # Generate data where y_true ~ N(mu, sigma^2) 
+        mu_true = 2.0
+        sigma_true = 1.5
+        y_true = np.random.normal(mu_true, sigma_true, n_samples)
+        
+        # Perfect predictions: constant mu and sigma matching true distribution
+        mu = np.full(n_samples, mu_true)
+        sigma = np.full(n_samples, sigma_true)
+        
+        # Compute calibration error
+        cal_error = mean_calibration_error(y_true, mu, sigma, n_bins=10)
+        
+        # With perfect predictions, calibration error should be very low
+        assert cal_error < 0.1, f"Calibration error {cal_error:.4f} should be < 0.1 for perfect predictions"
+        
+        # Test with imperfect but reasonable predictions
+        # Add some small bias to means
+        mu_biased = mu + 0.2 * np.random.normal(0, 0.1, n_samples) 
+        cal_error_biased = mean_calibration_error(y_true, mu_biased, sigma, n_bins=10)
+        
+        # Should still be reasonable for small bias
+        assert cal_error_biased < 0.2, f"Calibration error with small bias should be < 0.2"
+        
+        # Test that badly calibrated predictions have higher error
+        sigma_bad = 0.5 * np.ones(n_samples)  # Too confident
+        cal_error_bad = mean_calibration_error(y_true, mu, sigma_bad, n_bins=10)
+        
+        # Should be much worse than perfect calibration
+        assert cal_error_bad > cal_error, "Badly calibrated predictions should have higher error"

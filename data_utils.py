@@ -12,6 +12,7 @@ Author: Muhammad Hassaan
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 from typing import Tuple
 
 
@@ -176,3 +177,70 @@ def coverage_probability(y_true: np.ndarray,
     upper = mu + z * sigma
     covered = np.mean((y_true >= lower) & (y_true <= upper))
     return float(covered)
+
+
+def mean_calibration_error(y_true: np.ndarray,
+                           mu: np.ndarray, 
+                           sigma: np.ndarray,
+                           n_bins: int = 10) -> float:
+    """
+    Compute the calibration error of a probabilistic forecaster.
+    
+    A well-calibrated probabilistic forecaster should produce prediction
+    intervals that contain the true values at the expected nominal coverage
+    rate. This function measures the mean absolute difference between 
+    expected and observed coverage across multiple confidence levels.
+    
+    Parameters
+    ----------
+    y_true : np.ndarray of shape (n_samples,)
+        True observed values.
+    mu : np.ndarray of shape (n_samples,)
+        Predicted means from the probabilistic model.
+    sigma : np.ndarray of shape (n_samples,)
+        Predicted standard deviations from the probabilistic model.
+    n_bins : int, default=10
+        Number of equally spaced confidence levels to evaluate between
+        0.05 and 0.95.
+        
+    Returns
+    -------
+    calibration_error : float
+        Mean absolute difference between expected and observed coverage
+        across all confidence levels. Lower values indicate better 
+        calibration, with 0.0 representing perfect calibration.
+        
+    Examples
+    --------
+    >>> # Perfect calibration example
+    >>> np.random.seed(42)
+    >>> y_true = np.random.normal(0, 1, 1000)
+    >>> mu = np.zeros(1000)  # Perfect mean predictions
+    >>> sigma = np.ones(1000)  # Perfect uncertainty estimates
+    >>> error = mean_calibration_error(y_true, mu, sigma)
+    >>> error  # Should be close to 0.0
+    """
+    # Generate evenly spaced confidence levels from 0.05 to 0.95
+    confidence_levels = np.linspace(0.05, 0.95, n_bins)
+    
+    calibration_errors = []
+    
+    for p in confidence_levels:
+        # Compute z-score for symmetric p-credible interval
+        z = stats.norm.ppf((1 + p) / 2)
+        
+        # Compute symmetric prediction interval
+        lower = mu - z * sigma
+        upper = mu + z * sigma
+        
+        # Observed coverage: fraction of y_true within interval
+        observed_coverage = np.mean((y_true >= lower) & (y_true <= upper))
+        
+        # Expected coverage is p
+        expected_coverage = p
+        
+        # Store absolute difference
+        calibration_errors.append(abs(observed_coverage - expected_coverage))
+    
+    # Return mean absolute calibration error
+    return float(np.mean(calibration_errors))
