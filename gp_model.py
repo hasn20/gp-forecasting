@@ -287,6 +287,65 @@ class GaussianProcessRegressor:
         return mu, np.sqrt(var)
 
     # ------------------------------------------------------------------
+    # Prior sampling
+    # ------------------------------------------------------------------
+
+    def sample_prior(self, X_new: np.ndarray, 
+                     n_samples: int = 5, 
+                     random_state: int = 0) -> np.ndarray:
+        """
+        Draw sample functions from the GP prior before conditioning on data.
+        
+        Prior samples represent functions drawn from the GP's belief about 
+        the underlying function before seeing any training data. These samples
+        are drawn from a multivariate normal distribution with mean zero and
+        covariance given by the kernel function K(X_new, X_new).
+        
+        Parameters
+        ----------
+        X_new : array-like of shape (n_points,) or (n_points, n_features)
+            Input points where prior samples should be evaluated.
+        n_samples : int, default=5
+            Number of sample functions to draw from the prior.
+        random_state : int, default=0
+            Random seed for reproducible sampling.
+            
+        Returns
+        -------
+        samples : ndarray of shape (n_samples, n_points)
+            Prior function samples evaluated at X_new.
+            
+        Raises
+        ------
+        RuntimeError
+            If the GP has not been fitted (theta_ is None).
+        """
+        if self.theta_ is None:
+            raise RuntimeError("Call fit() before sample_prior().")
+            
+        X_new = np.atleast_2d(X_new).reshape(-1, 1) if X_new.ndim == 1 else X_new
+        theta_k = self.theta_[:-1]  # Exclude noise parameter
+        
+        # Compute prior covariance matrix K(X_new, X_new)
+        K_prior = self._K(X_new, X_new, theta_k)
+        
+        # Add small jitter for numerical stability
+        K_prior += 1e-6 * np.eye(K_prior.shape[0])
+        
+        # Draw samples from multivariate normal with mean zero
+        rng = np.random.default_rng(random_state)
+        mean = np.zeros(X_new.shape[0])
+        
+        try:
+            samples = rng.multivariate_normal(mean, K_prior, size=n_samples)
+        except np.linalg.LinAlgError:
+            # If covariance is not positive definite, add more jitter
+            K_prior += 1e-4 * np.eye(K_prior.shape[0])
+            samples = rng.multivariate_normal(mean, K_prior, size=n_samples)
+            
+        return samples
+
+    # ------------------------------------------------------------------
     # Dunder helpers
     # ------------------------------------------------------------------
 

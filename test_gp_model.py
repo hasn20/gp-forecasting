@@ -137,6 +137,37 @@ class TestGaussianProcessRegressor:
         with pytest.raises(ValueError, match="Unknown kernel"):
             GaussianProcessRegressor(kernel="unknown_kernel")
 
+    def test_sample_prior_shape(self):
+        """Test that sample_prior returns the correct shape."""
+        # Generate 30 points of sin(t) training data
+        np.random.seed(42)
+        X_train = np.linspace(0, 4*np.pi, 30).reshape(-1, 1)
+        y_train = np.sin(X_train).ravel() + 0.1 * np.random.randn(30)
+        
+        # Fit GP
+        gp = GaussianProcessRegressor(kernel="rbf", n_restarts=2)
+        gp.fit(X_train, y_train)
+        
+        # Generate 50 test points
+        X_test = np.linspace(0, 4*np.pi, 50).reshape(-1, 1)
+        
+        # Sample from prior
+        samples = gp.sample_prior(X_test, n_samples=5, random_state=0)
+        
+        # Check shape
+        assert samples.shape == (5, 50), f"Expected shape (5, 50), got {samples.shape}"
+        
+        # Ensure all values are finite
+        assert np.all(np.isfinite(samples)), "Prior samples contain non-finite values"
+        
+        # Test with different n_samples
+        samples_10 = gp.sample_prior(X_test, n_samples=10, random_state=1)
+        assert samples_10.shape == (10, 50), f"Expected shape (10, 50), got {samples_10.shape}"
+        
+        # Test that different random states give different results
+        samples_diff_seed = gp.sample_prior(X_test, n_samples=5, random_state=1)
+        assert not np.allclose(samples, samples_diff_seed), "Different random states should give different samples"
+
 
 # ---------------------------------------------------------------------------
 # Data utility tests
