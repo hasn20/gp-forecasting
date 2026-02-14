@@ -1,0 +1,14 @@
+{
+  "dataset": "co2",
+  "kernel": "composite",
+  "n_train": 96,
+  "n_test": 24,
+  "rmse": 0.481134,
+  "rmse_ci_95_lower": 0.317376,
+  "rmse_ci_95_upper": 0.645164,
+  "mae": 0.374036,
+  "nlpd": 3.440883,
+  "coverage_95pct": 0.4583,
+  "log_marginal_likelihood": 103.7331,
+  "training_time_s": 0.666
+}
